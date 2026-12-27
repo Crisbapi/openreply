@@ -12,7 +12,8 @@
     "db:migrate": "prisma migrate deploy",
     "worker": "tsx worker/dm-worker.ts",
     "worker:once": "tsx worker/dm-worker-once.ts",
-    "hostinger-build": "prisma generate && if [ -n \"$DATABASE_URL\" ]; then prisma migrate deploy; else echo 'DATABASE_URL not set, skipping migrations'; fi && next build --webpack",
+    "hostinger-build": "prisma generate && if [ -n \"$DATABASE_URL\" ]; then prisma migrate deploy; else echo 'DATABASE_URL not set, skipping migrations'; fi && npm run worker:bundle && next build --webpack",
+    "worker:bundle": "esbuild worker/dm-worker-once.ts --bundle --platform=node --target=node22 --external:pg-native --define:import.meta.url=__bundleUrl --banner:js=\"const __bundleUrl = require('node:url').pathToFileURL(__filename).href;\" --log-level=warning --outfile=worker-dist/dm-worker-once.cjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -40,6 +41,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
+    "esbuild": "^0.28.0",
     "eslint": "^9",
     "eslint-config-next": "^16.2.6",
     "prisma": "^7.8.0",
