@@ -11,6 +11,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "worker": "tsx worker/dm-worker.ts",
+    "worker:once": "tsx worker/dm-worker-once.ts",
+    "hostinger-build": "prisma generate && prisma migrate deploy && next build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
