@@ -20,6 +20,8 @@ import { drainQueue } from "@/lib/queue/drain";
 
 const LOCK_KEY = "lock:worker:dm-once";
 const POLL_KEY = "lock:worker:dm-once:poll";
+const DAILY_KEY = "lock:worker:dm-once:daily";
+const DAILY_ROUTES = ["refresh-tokens", "snapshot-followers"];
 const LOCK_TTL_MS = 90_000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 // Stop taking new work well before the host kills the process.
@@ -38,6 +40,26 @@ async function poll() {
     await reconcileComments();
   } catch (error) {
     console.error("[DM Worker] Comment reconciliation failed:", error);
+  }
+}
+
+// The daily jobs scripts/cron.sh runs elsewhere. attach-next-reel is not here:
+// poll() already covers it.
+async function runDailyRoutes() {
+  const secret = process.env.CRON_SECRET || process.env.NEXTAUTH_SECRET;
+  for (const route of DAILY_ROUTES) {
+    try {
+      const response = await fetch(
+        `${process.env.NEXTAUTH_URL}/api/cron/${route}`,
+        {
+          headers: { Authorization: `Bearer ${secret}` },
+          signal: AbortSignal.timeout(60_000),
+        }
+      );
+      console.log(`[DM Worker] Daily ${route}: ${response.status}`);
+    } catch (error) {
+      console.error(`[DM Worker] Daily ${route} failed:`, error);
+    }
   }
 }
 
@@ -77,6 +99,10 @@ async function main() {
     } finally {
       // Waits for jobs in flight, so no send is cut in half.
       await worker.close();
+    }
+    // After the queue, so the daily jobs never hold up a message.
+    if (await redis.set(DAILY_KEY, "1", "EX", 24 * 60 * 60, "NX")) {
+      await runDailyRoutes();
     }
   } finally {
     clearInterval(heartbeatTimer);
