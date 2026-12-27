@@ -12,7 +12,7 @@
     "db:migrate": "prisma migrate deploy",
     "worker": "tsx worker/dm-worker.ts",
     "worker:once": "tsx worker/dm-worker-once.ts",
-    "hostinger-build": "prisma generate && prisma migrate deploy && next build",
+    "hostinger-build": "prisma generate && if [ -n \"$DATABASE_URL\" ]; then prisma migrate deploy; else echo 'DATABASE_URL not set, skipping migrations'; fi && next build --webpack",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
